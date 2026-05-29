@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>{{PRODUCT_NAME}} · 产品架构</title>
+<script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+<style>
+  :root {
+    --reach-bg:   #FCE8E6;
+    --scene-bg:   #FEF7E0;
+    --ability-bg: #E6F4EA;
+    --data-bg:    #E8F0FE;
+    --reach-bd:   #C5221F;
+    --scene-bd:   #B06000;
+    --ability-bd: #137333;
+    --data-bd:    #1A73E8;
+    --card-bg:    #FFFFFF;
+    --text:       #202124;
+    --muted:      #5F6368;
+    --accent:     #6750E5;
+    --font-size:  14px;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 24px;
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #FAFAFA; color: var(--text); font-size: var(--font-size);
+  }
+
+  /* ===== Tab 导航（顶部，自带「编辑」和「下载」按钮） ===== */
+  .tab-wrap {
+    background: #FFF;
+    border: 1px solid #E0E0E0;
+    border-bottom: none;
+    border-radius: 12px 12px 0 0;
+    padding: 0 16px;
+    display: flex; align-items: center;
+    gap: 0;
+  }
+  .tabs {
+    flex: 1;
+    display: flex; gap: 0;
+    overflow-x: auto;
+  }
+  .tab {
+    flex: 0 0 auto;
+    padding: 18px 28px;
+    font-size: 16px;
+    color: #999; cursor: pointer;
+    border-bottom: 3px solid transparent;
+    transition: all 0.15s;
+    white-space: nowrap;
+    outline: none; user-select: none;
+  }
+  .tab:hover { color: #555; }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); font-weight: 600; }
+  .action-btns {
+    flex: 0 0 auto;
+    display: flex; gap: 8px;
+    margin-left: 16px;
+  }
+  .action-btns button {
+    padding: 7px 16px;
+    border: 1px solid #DDD; background: #FFF;
+    border-radius: 6px; cursor: pointer;
+    font-size: 13px; color: var(--text);
+    display: inline-flex; align-items: center; gap: 4px;
+  }
+  .action-btns button:hover { background: #F5F5F5; }
+  .action-btns button.primary { background: var(--accent); color: #FFF; border-color: var(--accent); }
+  .action-btns button.primary:hover { filter: brightness(0.92); }
+  .action-btns button.editing { background: #FFF3E0; border-color: #F57C00; color: #B06000; }
+
+  .arch {
+    background: #FFF;
+    border: 1px solid #E0E0E0;
+    border-top: none;
+    border-radius: 0 0 12px 12px;
+    padding: 24px;
+  }
+  .arch-title { font-size: 20px; font-weight: 700; margin-bottom: 20px; outline: none; }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  /* ===== 系统架构（4 层） ===== */
+  .layer { display: flex; align-items: stretch; margin-bottom: 12px; border-radius: 8px; overflow: hidden; border: 1px solid; }
+  .layer-title { flex: 0 0 100px; padding: 16px 12px; font-weight: 700; font-size: 16px; display: flex; align-items: center; justify-content: center; background: rgba(255,255,255,0.4); border-right: 1px solid rgba(0,0,0,0.08); }
+  .layer-title .name { outline: none; }
+  .cards { flex: 1; display: flex; flex-wrap: wrap; gap: 10px; padding: 12px; align-content: flex-start; }
+  .card { flex: 1 1 160px; min-width: 140px; background: var(--card-bg); border: 1px solid rgba(0,0,0,0.1); border-radius: 6px; padding: 10px 12px; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .card .title { font-weight: 600; margin-bottom: 4px; outline: none; }
+  .card .sub { font-size: 11px; color: var(--muted); outline: none; }
+  .card .del { position: absolute; top: 4px; right: 6px; width: 16px; height: 16px; border-radius: 50%; background: rgba(0,0,0,0.05); color: var(--muted); border: none; cursor: pointer; font-size: 11px; line-height: 16px; text-align: center; padding: 0; opacity: 0; transition: opacity 0.15s; }
+  .card:hover .del { opacity: 1; }
+  .card .del:hover { background: #C5221F; color: #FFF; }
+  .add-card { flex: 0 0 auto; min-width: 80px; border: 1px dashed rgba(0,0,0,0.2); border-radius: 6px; background: transparent; color: var(--muted); cursor: pointer; font-size: 12px; }
+  .add-card:hover { background: rgba(255,255,255,0.6); color: var(--text); }
+  .layer.reach   { background: var(--reach-bg);   border-color: var(--reach-bd); }
+  .layer.scene   { background: var(--scene-bg);   border-color: var(--scene-bd); }
+  .layer.ability { background: var(--ability-bg); border-color: var(--ability-bd); }
+  .layer.data    { background: var(--data-bg);    border-color: var(--data-bd); }
+  .flow { display: flex; justify-content: space-around; padding: 4px 12px; font-size: 12px; color: var(--muted); }
+  .flow span:first-child::before { content: "↓ "; }
+  .flow span:last-child::before  { content: "↑ "; }
+
+  /* 数据流转说明 — 不要背景色 */
+  .recycle-note {
+    margin-top: 16px;
+    padding: 8px 4px;
+    font-size: 12px;
+    color: var(--muted);
+    border-top: 1px solid #EEE;
+    line-height: 1.7;
+  }
+
+  /* ===== 产品背景 · 金字塔布局 ===== */
+  .bg-pyramid { display: flex; flex-direction: column; gap: 12px; }
+  .bg-summary {
+    background: linear-gradient(135deg, #F5F3FF, #EEF2FF);
+    border: 1px solid #E0DAFD;
+    border-radius: 10px;
+    padding: 18px 24px;
+    text-align: center;
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--text);
+    outline: none;
+  }
+  .bg-stage {
+    border: 1px solid #E0E0E0;
+    border-radius: 10px;
+    padding: 14px 18px;
+    background: #FFF;
+    position: relative;
+    display: flex; gap: 16px; align-items: flex-start;
+  }
+  .bg-stage::before {
+    content: "▼";
+    position: absolute;
+    top: -10px;
+    left: 50%;
+    transform: translateX(-50%);
+    color: #CCC;
+    font-size: 14px;
+    background: #FAFAFA;
+    padding: 0 6px;
+  }
+  .bg-stage:first-of-type::before { display: none; }
+  .bg-stage-label {
+    flex: 0 0 110px;
+    display: flex; flex-direction: column; gap: 4px;
+    padding-right: 14px;
+    border-right: 1px solid #EEE;
+  }
+  .bg-stage-icon {
+    font-size: 22px;
+  }
+  .bg-stage-name {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--accent);
+    outline: none;
+  }
+  .bg-stage-cards {
+    flex: 1;
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 8px;
+  }
+  .bg-mini-card {
+    background: #FAFAFB;
+    border: 1px solid #EEE;
+    border-radius: 6px;
+    padding: 8px 12px;
+    position: relative;
+  }
+  .bg-mini-card .title { font-weight: 600; font-size: 13px; margin-bottom: 2px; outline: none; }
+  .bg-mini-card .sub { font-size: 11px; color: var(--muted); outline: none; line-height: 1.5; }
+  .bg-mini-card .del { position: absolute; top: 4px; right: 6px; width: 16px; height: 16px; border-radius: 50%; background: rgba(0,0,0,0.05); color: var(--muted); border: none; cursor: pointer; font-size: 11px; line-height: 16px; text-align: center; padding: 0; opacity: 0; transition: opacity 0.15s; }
+  .bg-mini-card:hover .del { opacity: 1; }
+  .bg-mini-card .del:hover { background: #C5221F; color: #FFF; }
+
+  /* ===== 产品流程 · 横向步骤 ===== */
+  .flow-steps { display: flex; gap: 8px; align-items: stretch; overflow-x: auto; padding-bottom: 8px; }
+  .flow-step { flex: 1 1 0; min-width: 140px; background: #F5F3FF; border: 1px solid #E0DAFD; border-radius: 8px; padding: 14px 12px; position: relative; }
+  .flow-step .step-num { display: inline-block; background: var(--accent); color: #FFF; width: 24px; height: 24px; border-radius: 50%; text-align: center; line-height: 24px; font-size: 12px; font-weight: 700; margin-bottom: 8px; }
+  .flow-step .step-title { font-weight: 600; margin-bottom: 4px; outline: none; }
+  .flow-step .step-desc { font-size: 11px; color: var(--muted); outline: none; }
+  .flow-arrow { flex: 0 0 auto; align-self: center; color: var(--accent); font-size: 18px; padding: 0 4px; }
+  .flow-step .del { position: absolute; top: 4px; right: 6px; width: 16px; height: 16px; border-radius: 50%; background: rgba(0,0,0,0.05); color: var(--muted); border: none; cursor: pointer; font-size: 11px; line-height: 16px; padding: 0; opacity: 0; transition: opacity 0.15s; }
+  .flow-step:hover .del { opacity: 1; }
+  .flow-step .del:hover { background: #C5221F; color: #FFF; }
+
+  /* ===== 数据壁垒 · 飞轮 + 三列 ===== */
+  .moat-flywheel {
+    display: flex; align-items: center; justify-content: center;
+    gap: 32px; padding: 24px 16px;
+    background: linear-gradient(135deg, #F5F3FF, #FFFBEB);
+    border-radius: 10px;
+    margin-bottom: 16px;
+    border: 1px solid #E0DAFD;
+  }
+  .flywheel-svg-wrap {
+    flex: 0 0 280px;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .flywheel-desc {
+    flex: 1; min-width: 200px;
+    font-size: 13px; color: var(--text);
+    line-height: 1.7;
+    outline: none;
+  }
+  .flywheel-desc strong { color: var(--accent); }
+  .moat-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  .moat-col { border: 1px solid #E0E0E0; border-radius: 8px; padding: 16px; background: #FAFAFB; }
+  .moat-col-head { font-weight: 700; font-size: 15px; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 2px solid; display: flex; align-items: center; gap: 6px; }
+  .moat-col-head .em { font-size: 18px; }
+  .moat-col.unique  .moat-col-head { color: #1A73E8; border-color: #1A73E8; }
+  .moat-col.sediment .moat-col-head { color: #137333; border-color: #137333; }
+  .moat-col.flywheel .moat-col-head { color: #B06000; border-color: #B06000; }
+  .moat-cards { display: flex; flex-direction: column; gap: 8px; }
+
+  /* ===== 长尾场景 ===== */
+  .longtail-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+  .longtail-card { border: 1px solid #E0E0E0; border-radius: 8px; padding: 14px; background: #FFF; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .longtail-card .lt-name { font-weight: 700; font-size: 15px; margin-bottom: 8px; color: var(--accent); outline: none; }
+  .longtail-card .lt-row { display: flex; gap: 8px; margin-bottom: 4px; font-size: 12px; }
+  .longtail-card .lt-label { flex: 0 0 56px; color: var(--muted); font-weight: 600; }
+  .longtail-card .lt-val { flex: 1; outline: none; color: var(--text); }
+  .longtail-card .del { position: absolute; top: 4px; right: 6px; width: 18px; height: 18px; border-radius: 50%; background: rgba(0,0,0,0.05); color: var(--muted); border: none; cursor: pointer; font-size: 12px; line-height: 18px; padding: 0; opacity: 0; transition: opacity 0.15s; }
+  .longtail-card:hover .del { opacity: 1; }
+  .longtail-card .del:hover { background: #C5221F; color: #FFF; }
+
+  /* ===== AI 能力详情 ===== */
+  .ability-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 14px; }
+  .ability-card { border: 1px solid #E0E0E0; border-radius: 8px; background: #FFF; padding: 16px; position: relative; box-shadow: 0 1px 2px rgba(0,0,0,0.04); }
+  .ability-card .ab-head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; padding-bottom: 10px; border-bottom: 1px solid #F0F0F0; }
+  .ability-card .ab-icon { width: 32px; height: 32px; background: linear-gradient(135deg, var(--accent), #8B7BF0); border-radius: 8px; display: flex; align-items: center; justify-content: center; color: #FFF; font-weight: 700; }
+  .ability-card .ab-name { font-weight: 700; font-size: 15px; outline: none; flex: 1; }
+  .ability-card .ab-row { display: flex; gap: 8px; margin-bottom: 6px; font-size: 12px; align-items: flex-start; }
+  .ability-card .ab-label { flex: 0 0 60px; color: var(--muted); font-weight: 600; }
+  .ability-card .ab-val { flex: 1; outline: none; color: var(--text); line-height: 1.5; }
+  .ability-card .del { position: absolute; top: 8px; right: 10px; width: 18px; height: 18px; border-radius: 50%; background: rgba(0,0,0,0.05); color: var(--muted); border: none; cursor: pointer; font-size: 12px; line-height: 18px; padding: 0; opacity: 0; transition: opacity 0.15s; }
+  .ability-card:hover .del { opacity: 1; }
+  .ability-card .del:hover { background: #C5221F; color: #FFF; }
+
+  /* ===== 通用 + 按钮 ===== */
+  .add-btn { margin-top: 12px; padding: 8px 16px; border: 1px dashed #CCC; background: transparent; color: var(--muted); border-radius: 6px; cursor: pointer; font-size: 13px; }
+  .add-btn:hover { background: #F5F5F5; color: var(--text); }
+
+  /* ===== 锁定 / 编辑 模式 ===== */
+  body:not(.editing) .del,
+  body:not(.editing) .add-card,
+  body:not(.editing) .add-btn {
+    display: none !important;
+  }
+  body:not(.editing) [contenteditable] { cursor: default; }
+  body:not(.editing) [contenteditable]:hover { background: transparent !important; }
+
+  body.editing [contenteditable]:hover {
+    background: rgba(103, 80, 229, 0.04);
+    border-radius: 3px;
+  }
+  body.editing [contenteditable]:focus {
+    background: rgba(103, 80, 229, 0.08);
+    outline: 1px dashed var(--accent);
+    border-radius: 3px;
+  }
+
+  /* 导出 PNG 时隐藏控件 */
+  .exporting .del, .exporting .add-card, .exporting .add-btn,
+  .exporting .tab-wrap { display: none !important; }
+  .exporting .arch { border-radius: 12px; border-top: 1px solid #E0E0E0; }
+</style>
+</head>
+<body>
+
+<div class="tab-wrap">
+  <div class="tabs">
+    <div class="tab" data-panel="bg"        onclick="switchTab(this)">产品背景</div>
+    <div class="tab" data-panel="flow"      onclick="switchTab(this)">产品流程</div>
+    <div class="tab active" data-panel="arch" onclick="switchTab(this)">系统架构</div>
+    <div class="tab" data-panel="moat"      onclick="switchTab(this)">数据壁垒</div>
+    <div class="tab" data-panel="longtail"  onclick="switchTab(this)">长尾场景</div>
+    <div class="tab" data-panel="ai"        onclick="switchTab(this)">AI 能力详情</div>
+  </div>
+  <div class="action-btns">
+    <button id="edit-btn" onclick="toggleEdit()">✏️ 编辑</button>
+    <button class="primary" onclick="exportPNG()">⬇ 下载为 PNG</button>
+  </div>
+</div>
+
+<div class="arch" id="arch">
+  <div class="arch-title" contenteditable="false">{{PRODUCT_NAME}} · 产品架构</div>
+
+  <!-- ============ Panel: 产品背景 · 金字塔 ============ -->
+  <div class="panel" data-panel="bg">
+    <div class="bg-pyramid">
+      <div class="bg-summary" contenteditable="false">{{BG_SUMMARY}}</div>
+
+      <div class="bg-stage">
+        <div class="bg-stage-label">
+          <div class="bg-stage-icon">🌐</div>
+          <div class="bg-stage-name" contenteditable="false">行业背景</div>
+        </div>
+        <div class="bg-stage-cards" data-list="bg-industry">
+          {{BG_INDUSTRY_CARDS}}
+        </div>
+      </div>
+
+      <div class="bg-stage">
+        <div class="bg-stage-label">
+          <div class="bg-stage-icon">🔥</div>
+          <div class="bg-stage-name" contenteditable="false">用户痛点</div>
+        </div>
+        <div class="bg-stage-cards" data-list="bg-pain">
+          {{BG_PAIN_CARDS}}
+        </div>
+      </div>
+
+      <div class="bg-stage">
+        <div class="bg-stage-label">
+          <div class="bg-stage-icon">🚀</div>
+          <div class="bg-stage-name" contenteditable="false">市场机会</div>
+        </div>
+        <div class="bg-stage-cards" data-list="bg-opp">
+          {{BG_OPP_CARDS}}
+        </div>
+      </div>
+
+      <div class="bg-stage">
+        <div class="bg-stage-label">
+          <div class="bg-stage-icon">👥</div>
+          <div class="bg-stage-name" contenteditable="false">目标用户</div>
+        </div>
+        <div class="bg-stage-cards" data-list="bg-user">
+          {{BG_USER_CARDS}}
+        </div>
+      </div>
+
+      <div class="bg-stage">
+        <div class="bg-stage-label">
+          <div class="bg-stage-icon">💎</div>
+          <div class="bg-stage-name" contenteditable="false">产品价值</div>
+        </div>
+        <div class="bg-stage-cards" data-list="bg-value">
+          {{BG_VALUE_CARDS}}
+        </div>
+      </div>
+    </div>
+    <button class="add-btn" onclick="addBgStageCard()">+ 给当前金字塔阶段添加条目（聚焦阶段后点击）</button>
+  </div>
+
+  <!-- ============ Panel: 产品流程 ============ -->
+  <div class="panel" data-panel="flow">
+    <div class="flow-steps" id="flow-steps">
+      {{FLOW_STEPS}}
+    </div>
+    <button class="add-btn" onclick="addFlowStep()">+ 添加步骤</button>
+  </div>
+
+  <!-- ============ Panel: 系统架构 ============ -->
+  <div class="panel active" data-panel="arch">
+    <div class="layer reach">
+      <div class="layer-title"><div class="name" contenteditable="false">触达层</div></div>
+      <div class="cards">
+        {{REACH_CARDS}}
+        <button class="add-card" onclick="add(this)">+ 添加</button>
+      </div>
+    </div>
+    <div class="flow"><span>{{FLOW_REACH_DOWN}}</span><span>{{FLOW_REACH_UP}}</span></div>
+
+    <div class="layer scene">
+      <div class="layer-title"><div class="name" contenteditable="false">场景层</div></div>
+      <div class="cards">
+        {{SCENE_CARDS}}
+        <button class="add-card" onclick="add(this)">+ 添加</button>
+      </div>
+    </div>
+    <div class="flow"><span>{{FLOW_SCENE_DOWN}}</span><span>{{FLOW_SCENE_UP}}</span></div>
+
+    <div class="layer ability">
+      <div class="layer-title"><div class="name" contenteditable="false">能力层</div></div>
+      <div class="cards">
+        {{ABILITY_CARDS}}
+        <button class="add-card" onclick="add(this)">+ 添加</button>
+      </div>
+    </div>
+    <div class="flow"><span>{{FLOW_ABILITY_DOWN}}</span><span>{{FLOW_ABILITY_UP}}</span></div>
+
+    <div class="layer data">
+      <div class="layer-title"><div class="name" contenteditable="false">数据层</div></div>
+      <div class="cards">
+        {{DATA_CARDS}}
+        <button class="add-card" onclick="add(this)">+ 添加</button>
+      </div>
+    </div>
+
+    <div class="recycle-note">
+      <strong>数据流转</strong>　·　主流：数据层 → 能力层 → 场景层 → 触达层　·　回流：{{RECYCLE_NOTE}}
+    </div>
+  </div>
+
+  <!-- ============ Panel: 数据壁垒 · 飞轮 + 三列 ============ -->
+  <div class="panel" data-panel="moat">
+    <div class="moat-flywheel">
+      <div class="flywheel-svg-wrap">
+        <svg width="260" height="260" viewBox="0 0 260 260">
+          <defs>
+            <marker id="arrowhead" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto">
+              <polygon points="0 0, 10 3, 0 6" fill="#6750E5"/>
+            </marker>
+          </defs>
+          <!-- 中心圆 -->
+          <circle cx="130" cy="130" r="42" fill="#FFF" stroke="#6750E5" stroke-width="2"/>
+          <text x="130" y="125" text-anchor="middle" fill="#6750E5" font-size="14" font-weight="700">数据</text>
+          <text x="130" y="143" text-anchor="middle" fill="#6750E5" font-size="14" font-weight="700">飞轮</text>
+          <!-- 4 个节点 -->
+          <g>
+            <circle cx="130" cy="30"  r="34" fill="#F5F3FF" stroke="#6750E5"/>
+            <text x="130" y="36" text-anchor="middle" fill="#6750E5" font-size="13" font-weight="600">① 生成</text>
+          </g>
+          <g>
+            <circle cx="230" cy="130" r="34" fill="#F5F3FF" stroke="#6750E5"/>
+            <text x="230" y="136" text-anchor="middle" fill="#6750E5" font-size="13" font-weight="600">② 沉淀</text>
+          </g>
+          <g>
+            <circle cx="130" cy="230" r="34" fill="#F5F3FF" stroke="#6750E5"/>
+            <text x="130" y="236" text-anchor="middle" fill="#6750E5" font-size="13" font-weight="600">③ 迭代</text>
+          </g>
+          <g>
+            <circle cx="30"  cy="130" r="34" fill="#F5F3FF" stroke="#6750E5"/>
+            <text x="30" y="136" text-anchor="middle" fill="#6750E5" font-size="13" font-weight="600">④ 改善</text>
+          </g>
+          <!-- 弧形箭头 顺时针 -->
+          <path d="M 165 38 A 95 95 0 0 1 222 95" fill="none" stroke="#6750E5" stroke-width="2" marker-end="url(#arrowhead)"/>
+          <path d="M 222 165 A 95 95 0 0 1 165 222" fill="none" stroke="#6750E5" stroke-width="2" marker-end="url(#arrowhead)"/>
+          <path d="M 95 222 A 95 95 0 0 1 38 165" fill="none" stroke="#6750E5" stroke-width="2" marker-end="url(#arrowhead)"/>
+          <path d="M 38 95 A 95 95 0 0 1 95 38" fill="none" stroke="#6750E5" stroke-width="2" marker-end="url(#arrowhead)"/>
+        </svg>
+      </div>
+      <div class="flywheel-desc" contenteditable="false">{{MOAT_NOTE}}</div>
+    </div>
+
+    <div class="moat-grid">
+      <div class="moat-col unique">
+        <div class="moat-col-head"><span class="em">🔒</span><span contenteditable="false">独家数据</span></div>
+        <div class="moat-cards" data-list="moat-unique">
+          {{MOAT_UNIQUE_CARDS}}
+        </div>
+      </div>
+      <div class="moat-col sediment">
+        <div class="moat-col-head"><span class="em">📦</span><span contenteditable="false">沉淀机制</span></div>
+        <div class="moat-cards" data-list="moat-sediment">
+          {{MOAT_SEDIMENT_CARDS}}
+        </div>
+      </div>
+      <div class="moat-col flywheel">
+        <div class="moat-col-head"><span class="em">⚙️</span><span contenteditable="false">飞轮节点</span></div>
+        <div class="moat-cards" data-list="moat-flywheel">
+          {{MOAT_FLYWHEEL_CARDS}}
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ Panel: 长尾场景 ============ -->
+  <div class="panel" data-panel="longtail">
+    <div class="longtail-grid" id="longtail-grid">
+      {{LONGTAIL_CARDS}}
+    </div>
+    <button class="add-btn" onclick="addLongtail()">+ 添加长尾场景</button>
+  </div>
+
+  <!-- ============ Panel: AI 能力详情 ============ -->
+  <div class="panel" data-panel="ai">
+    <div class="ability-list" id="ability-list">
+      {{AI_ABILITY_CARDS}}
+    </div>
+    <button class="add-btn" onclick="addAbility()">+ 添加 AI 能力</button>
+  </div>
+
+</div>
+
+<script>
+  function switchTab(el) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    el.classList.add('active');
+    document.querySelector('.panel[data-panel="' + el.dataset.panel + '"]').classList.add('active');
+  }
+
+  /* ===== 锁定 / 编辑 切换 ===== */
+  function toggleEdit() {
+    const editing = document.body.classList.toggle('editing');
+    const btn = document.getElementById('edit-btn');
+    document.querySelectorAll('[contenteditable]').forEach(el => {
+      el.setAttribute('contenteditable', editing ? 'true' : 'false');
+    });
+    if (editing) {
+      btn.textContent = '🔒 完成编辑';
+      btn.classList.add('editing');
+    } else {
+      btn.innerHTML = '✏️ 编辑';
+      btn.classList.remove('editing');
+    }
+  }
+
+  function del(btn) { if (confirm('删除这张卡片？')) btn.parentElement.remove(); }
+  function add(btn) {
+    const card = document.createElement('div');
+    card.className = 'card';
+    card.innerHTML = `
+      <button class="del" onclick="del(this)">×</button>
+      <div class="title" contenteditable="true">新卡片</div>
+      <div class="sub"   contenteditable="true">副标题</div>`;
+    btn.parentElement.insertBefore(card, btn);
+    card.querySelector('.title').focus();
+    document.execCommand('selectAll', false, null);
+  }
+
+  /* 金字塔阶段：根据当前焦点所在阶段添加 mini 卡片 */
+  let _bgFocusList = null;
+  document.addEventListener('focusin', e => {
+    const stage = e.target.closest('.bg-stage');
+    if (stage) _bgFocusList = stage.querySelector('.bg-stage-cards');
+  });
+  function addBgStageCard() {
+    let list = _bgFocusList;
+    if (!list) list = document.querySelector('[data-list="bg-pain"]');
+    const card = document.createElement('div');
+    card.className = 'bg-mini-card';
+    card.innerHTML = `
+      <button class="del" onclick="del(this)">×</button>
+      <div class="title" contenteditable="true">新条目</div>
+      <div class="sub"   contenteditable="true">简短说明</div>`;
+    list.appendChild(card);
+    card.querySelector('.title').focus();
+    document.execCommand('selectAll', false, null);
+  }
+
+  function addFlowStep() {
+    const container = document.getElementById('flow-steps');
+    const stepCount = container.querySelectorAll('.flow-step').length;
+    if (stepCount > 0) {
+      const arrow = document.createElement('div');
+      arrow.className = 'flow-arrow';
+      arrow.textContent = '→';
+      container.appendChild(arrow);
+    }
+    const step = document.createElement('div');
+    step.className = 'flow-step';
+    step.innerHTML = `
+      <button class="del" onclick="delFlowStep(this)">×</button>
+      <div class="step-num">${stepCount + 1}</div>
+      <div class="step-title" contenteditable="true">新步骤</div>
+      <div class="step-desc"  contenteditable="true">简短说明</div>`;
+    container.appendChild(step);
+    step.querySelector('.step-title').focus();
+    document.execCommand('selectAll', false, null);
+  }
+  function delFlowStep(btn) {
+    if (!confirm('删除这个步骤？')) return;
+    const step = btn.parentElement;
+    const prev = step.previousElementSibling;
+    if (prev && prev.classList.contains('flow-arrow')) prev.remove();
+    else {
+      const next = step.nextElementSibling;
+      if (next && next.classList.contains('flow-arrow')) next.remove();
+    }
+    step.remove();
+    document.querySelectorAll('#flow-steps .step-num').forEach((n, i) => n.textContent = i + 1);
+  }
+
+  function addLongtail() {
+    const grid = document.getElementById('longtail-grid');
+    const card = document.createElement('div');
+    card.className = 'longtail-card';
+    card.innerHTML = `
+      <button class="del" onclick="del(this)">×</button>
+      <div class="lt-name" contenteditable="true">新场景</div>
+      <div class="lt-row"><div class="lt-label">用户群</div><div class="lt-val" contenteditable="true">谁会用</div></div>
+      <div class="lt-row"><div class="lt-label">解决问题</div><div class="lt-val" contenteditable="true">解决什么</div></div>
+      <div class="lt-row"><div class="lt-label">调用能力</div><div class="lt-val" contenteditable="true">用到的能力</div></div>`;
+    grid.appendChild(card);
+    card.querySelector('.lt-name').focus();
+    document.execCommand('selectAll', false, null);
+  }
+
+  function addAbility() {
+    const list = document.getElementById('ability-list');
+    const card = document.createElement('div');
+    card.className = 'ability-card';
+    card.innerHTML = `
+      <button class="del" onclick="del(this)">×</button>
+      <div class="ab-head">
+        <div class="ab-icon">AI</div>
+        <div class="ab-name" contenteditable="true">新能力</div>
+      </div>
+      <div class="ab-row"><div class="ab-label">调用模型</div><div class="ab-val" contenteditable="true">如 GPT-4 / 自研</div></div>
+      <div class="ab-row"><div class="ab-label">输入</div><div class="ab-val" contenteditable="true">输入是什么</div></div>
+      <div class="ab-row"><div class="ab-label">输出</div><div class="ab-val" contenteditable="true">输出是什么</div></div>
+      <div class="ab-row"><div class="ab-label">应用场景</div><div class="ab-val" contenteditable="true">用在哪</div></div>`;
+    list.appendChild(card);
+    card.querySelector('.ab-name').focus();
+    document.execCommand('selectAll', false, null);
+  }
+
+  function exportPNG() {
+    const arch = document.getElementById('arch');
+    document.body.classList.add('exporting');
+    setTimeout(() => {
+      html2canvas(arch, { backgroundColor: '#FFF', scale: 2 }).then(canvas => {
+        document.body.classList.remove('exporting');
+        const link = document.createElement('a');
+        const title = document.querySelector('.arch-title').innerText.replace(/\s+/g, '_');
+        const tabName = document.querySelector('.tab.active').innerText;
+        link.download = title + '_' + tabName + '.png';
+        link.href = canvas.toDataURL();
+        link.click();
+      });
+    }, 100);
+  }
+</script>
+</body>
+</html>

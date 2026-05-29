@@ -1,0 +1,10 @@
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+
+# 本地开发产物
+*.skill.bak-*
+evals/iterations/

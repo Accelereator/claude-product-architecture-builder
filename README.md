@@ -23,7 +23,7 @@
 
 ### 方法 1（推荐）：直接安装打包后的 .skill 文件
 
-从本仓库 [Releases](https://github.com/Accelereator/claude-product-architecture-builder/releases) 页面下载最新的 `product-architecture-builder.skill`，然后在 Claude Code 里：
+从本仓库 [Releases](https://github.com/Accelereator/product-architecture-builder_v2.0/releases) 页面下载最新的 `product-architecture-builder.skill`，然后在 Claude Code 里：
 
 ```bash
 # 假设下载到 ~/Downloads/
@@ -36,7 +36,7 @@ cp ~/Downloads/product-architecture-builder.skill ~/.claude/skills/
 
 ```bash
 cd ~/.claude/skills/
-git clone https://github.com/Accelereator/claude-product-architecture-builder.git product-architecture-builder
+git clone https://github.com/Accelereator/product-architecture-builder_v2.0.git product-architecture-builder
 ```
 
 ### 方法 3：项目级安装（只在某个项目里生效）
@@ -44,7 +44,7 @@ git clone https://github.com/Accelereator/claude-product-architecture-builder.gi
 ```bash
 cd /path/to/your/project
 mkdir -p .claude/skills/
-git clone https://github.com/Accelereator/claude-product-architecture-builder.git .claude/skills/product-architecture-builder
+git clone https://github.com/Accelereator/product-architecture-builder_v2.0.git .claude/skills/product-architecture-builder
 ```
 
 ## 怎么用
@@ -114,7 +114,7 @@ Claude 会自动调用此 skill。
 ## 文件结构
 
 ```
-claude-product-architecture-builder/
+product-architecture-builder_v2.0/
 ├── README.md               ← 你正在看这个
 ├── LICENSE                 ← MIT
 ├── SKILL.md                ← skill 的核心定义
